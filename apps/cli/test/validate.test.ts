@@ -145,7 +145,7 @@ describe('pooldrill validate: failures', () => {
     expect(result.stdout).toBe('');
     const lines = result.stderr.split('\n');
     expect(lines[0]).toBe(`Semantic validation failed: ${path} (2 issues)`);
-    expect(lines[1]).toBe('  UNKNOWN_BALL_REFERENCE at shots[0].ballId');
+    expect(lines[1]).toBe('  UNKNOWN_BALL_REF at shots[0].ballId');
     expect(lines[2]).toMatch(/^ {4}Shot references unknown ball id "missing"/);
     expect(lines[3]).toBe('  BALL_OVERLAP at balls[0], balls[1]');
     expect(lines[4]).toMatch(/^ {4}Balls "white" and "target" overlap/);

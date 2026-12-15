@@ -85,7 +85,7 @@ export function validateIdentityAndReferences(drill: Drill): ValidationIssue[] {
   // against whichever one happens to come first. Three cases, and the
   // middle one is the only place a role is read:
   //
-  //   0 matches  → UNKNOWN_BALL_REFERENCE. The id names nothing.
+  //   0 matches  → UNKNOWN_BALL_REF. The id names nothing.
   //   1 match    → resolvable. Its role decides whether the reference is
   //                legal.
   //   2+ matches → nothing here. The id exists, so it is not unknown;
@@ -105,7 +105,7 @@ export function validateIdentityAndReferences(drill: Drill): ValidationIssue[] {
 
     if (ballIndices === undefined) {
       issues.push({
-        code: 'UNKNOWN_BALL_REFERENCE',
+        code: 'UNKNOWN_BALL_REF',
         paths: [`shots[${shotIndex}].ballId`],
         message: `Shot references unknown ball id ${JSON.stringify(shot.ballId)}.`,
       });

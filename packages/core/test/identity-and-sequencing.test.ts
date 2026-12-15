@@ -222,7 +222,7 @@ describe('unique ball ids', () => {
 
 describe('shot ball references', () => {
   it('accepts a shot referencing a declared object ball', () => {
-    expect(issuesWithCode(validDrill(), 'UNKNOWN_BALL_REFERENCE')).toEqual([]);
+    expect(issuesWithCode(validDrill(), 'UNKNOWN_BALL_REF')).toEqual([]);
   });
 
   it('rejects a shot whose ballId resolves to nothing', () => {
@@ -230,12 +230,12 @@ describe('shot ball references', () => {
       ...validDrill(),
       shots: [{ n: 1, type: 'pot', ballId: 'b7', pocket: 'foot_right' }],
     };
-    const issues = issuesWithCode(drill, 'UNKNOWN_BALL_REFERENCE');
+    const issues = issuesWithCode(drill, 'UNKNOWN_BALL_REF');
 
     expect(validateDrill(drill).valid).toBe(false);
     expect(issues).toHaveLength(1);
     expect(issues[0]).toEqual({
-      code: 'UNKNOWN_BALL_REFERENCE',
+      code: 'UNKNOWN_BALL_REF',
       paths: ['shots[0].ballId'],
       message: 'Shot references unknown ball id "b7".',
     });
@@ -247,7 +247,7 @@ describe('shot ball references', () => {
       { n: 2, type: 'pot', ballId: 'nope', pocket: 'foot_left' },
       { n: 3, type: 'pot', ballId: 'also-nope', pocket: 'side_left' },
     ]);
-    const issues = issuesWithCode(drill, 'UNKNOWN_BALL_REFERENCE');
+    const issues = issuesWithCode(drill, 'UNKNOWN_BALL_REF');
 
     expect(issues).toHaveLength(2);
     expect(issues[0]?.paths).toEqual(['shots[1].ballId']);
@@ -263,7 +263,7 @@ describe('shot ball references', () => {
       ]),
       shots: [{ n: 1, type: 'pot', ballId: '3', pocket: 'foot_right' }],
     };
-    expect(issuesWithCode(drill, 'UNKNOWN_BALL_REFERENCE')).toHaveLength(1);
+    expect(issuesWithCode(drill, 'UNKNOWN_BALL_REF')).toHaveLength(1);
   });
 
   it('rejects a shot referencing an obstacle ball, naming both sides', () => {
@@ -300,7 +300,7 @@ describe('shot ball references', () => {
       shots: [{ n: 1, type: 'pot', ballId: 'no-such-ball', pocket: 'foot_right' }],
     };
 
-    expect(codesFor(drill)).toEqual(['UNKNOWN_BALL_REFERENCE']);
+    expect(codesFor(drill)).toEqual(['UNKNOWN_BALL_REF']);
   });
 
   describe('a reference to a duplicated id is ambiguous, not resolved', () => {
@@ -368,7 +368,7 @@ describe('shot ball references', () => {
         shots: [{ n: 1, type: 'pot', ballId: 'no-such-ball', pocket: 'foot_right' }],
       };
 
-      expect(codesFor(drill)).toEqual(['DUPLICATE_BALL_ID', 'UNKNOWN_BALL_REFERENCE']);
+      expect(codesFor(drill)).toEqual(['DUPLICATE_BALL_ID', 'UNKNOWN_BALL_REF']);
     });
   });
 
@@ -576,7 +576,7 @@ describe('any_order numbering is display-only', () => {
     const drill = withSequence('any_order', [
       { n: 7, type: 'pot', ballId: 'nope', pocket: 'foot_right' },
     ]);
-    expect(codesFor(drill)).toEqual(['UNKNOWN_BALL_REFERENCE']);
+    expect(codesFor(drill)).toEqual(['UNKNOWN_BALL_REF']);
   });
 });
 
@@ -610,7 +610,7 @@ describe('aggregation across rules', () => {
     expect(result.issues.map((issue) => issue.code)).toEqual([
       'CUE_BALL_COUNT_INVALID',
       'DUPLICATE_BALL_ID',
-      'UNKNOWN_BALL_REFERENCE',
+      'UNKNOWN_BALL_REF',
       'OBSTACLE_BALL_REFERENCED',
       'SHOT_NUMBERING_INVALID',
       'SHOT_NUMBERING_INVALID',
