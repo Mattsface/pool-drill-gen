@@ -1,16 +1,22 @@
 // `pooldrill validate <drill.json>`: read a file, check it, and report.
 //
 // The CLI owns only the file read, the JSON parse, and the presentation.
-// Shape rules belong to the precompiled validator in @pool-drill-gen/schema
-// and meaning rules to validateDrill() in @pool-drill-gen/core; this module
-// calls them in that order and never re-checks anything itself.
+// The format version belongs to migrate() in @pool-drill-gen/core, shape
+// rules to the precompiled validator in @pool-drill-gen/schema, and meaning
+// rules to validateDrill() in @pool-drill-gen/core; this module calls them
+// in that order and never re-checks anything itself.
 //
 // With `strict`, it also lists properties the schema does not declare
 // (./strict.ts). Those are warnings: they never change the outcome or the
 // exit status, and the document is not altered to find them.
 import { readFile } from 'node:fs/promises';
 import { validateDrillSchema, type Drill } from '@pool-drill-gen/schema';
-import { validateDrill, type ValidationIssue } from '@pool-drill-gen/core';
+import {
+  migrate,
+  validateDrill,
+  type MigrationIssue,
+  type ValidationIssue,
+} from '@pool-drill-gen/core';
 import { findUnknownProperties, type StrictWarning } from './strict.js';
 
 /**
@@ -30,14 +36,16 @@ const schemaValidator = validateDrillSchema as typeof validateDrillSchema & {
 };
 
 /**
- * What happened to one file. Each failure is its own kind so the four
- * categories — unreadable file, invalid JSON, wrong shape, wrong meaning —
- * stay distinguishable all the way to the output.
+ * What happened to one file. Each failure is its own kind so the five
+ * categories — unreadable file, invalid JSON, unreadable format version,
+ * wrong shape, wrong meaning — stay distinguishable all the way to the
+ * output.
  */
 export type ValidateOutcome =
   | { kind: 'valid'; drill: Drill }
   | { kind: 'read-error'; detail: string }
   | { kind: 'invalid-json'; detail: string }
+  | { kind: 'migration-failed'; issues: MigrationIssue[] }
   | { kind: 'schema-invalid'; errors: SchemaError[] }
   | { kind: 'semantic-invalid'; issues: ValidationIssue[] };
 
@@ -56,9 +64,10 @@ export interface ValidateResult {
 }
 
 /**
- * Runs the validation pipeline over one file: read, parse, shape, meaning.
- * Each stage runs only if the one before it passed. Strict-mode warnings
- * are gathered for any document that parses, whether or not it validates.
+ * Runs the validation pipeline over one file: read, parse, migrate, shape,
+ * meaning. Each stage runs only if the one before it passed, and the later
+ * stages see the document migrate() returns. Strict-mode warnings are
+ * gathered for any document that parses, whether or not it validates.
  */
 export async function validateFile(
   path: string,
@@ -82,8 +91,14 @@ export async function validateFile(
   return { outcome: validateDocument(document), warnings };
 }
 
-/** Shape, then meaning, over a parsed document. */
-function validateDocument(document: unknown): ValidateOutcome {
+/** Migration, then shape, then meaning, over a parsed document. */
+function validateDocument(parsed: unknown): ValidateOutcome {
+  const migrated = migrate(parsed);
+  if (!migrated.ok) {
+    return { kind: 'migration-failed', issues: migrated.issues };
+  }
+
+  const document = migrated.document;
   if (!schemaValidator(document)) {
     return { kind: 'schema-invalid', errors: [...(schemaValidator.errors ?? [])] };
   }
@@ -133,6 +148,12 @@ function formatOutcome(path: string, outcome: ValidateOutcome): ValidateReport {
     case 'invalid-json':
       return failure([`Invalid JSON: ${path}`, `  ${outcome.detail}`]);
 
+    case 'migration-failed':
+      return failure([
+        `Format version check failed: ${path} (${count(outcome.issues.length, 'issue')})`,
+        ...outcome.issues.flatMap(formatIssue),
+      ]);
+
     case 'schema-invalid':
       return failure([
         `Schema validation failed: ${path} (${count(outcome.errors.length, 'error')})`,
@@ -166,9 +187,9 @@ function formatSchemaError(error: SchemaError): string {
  *     Balls "a" and "b" overlap …
  * ```
  * An issue with no paths — such as a drill with no cue ball — prints its
- * code alone.
+ * code alone. Migration issues share the shape and print the same way.
  */
-function formatIssue(issue: ValidationIssue): string[] {
+function formatIssue(issue: ValidationIssue | MigrationIssue): string[] {
   const where = issue.paths.length > 0 ? ` at ${issue.paths.join(', ')}` : '';
   return [`  ${issue.code}${where}`, `    ${issue.message}`];
 }

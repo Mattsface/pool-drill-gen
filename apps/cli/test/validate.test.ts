@@ -159,6 +159,107 @@ describe('pooldrill validate: failures', () => {
     expect(lines[1]).toBe('  CUE_BALL_COUNT_INVALID');
     expect(lines[2]).toMatch(/^ {4}\S/);
   });
+
+  describe('format version, checked by migrate() before the schema', () => {
+    /** Writes `text` to a scratch file and returns its path. */
+    async function scratchFile(name: string, text: string): Promise<string> {
+      const path = join(scratch, name);
+      await writeFile(path, text);
+      return path;
+    }
+
+    /** The valid stop-shot fixture with `changes` applied. */
+    async function variant(
+      name: string,
+      changes: (drill: Record<string, unknown>) => void,
+    ): Promise<string> {
+      const source = coreFixture('fixtures/stop-shot-repetition.pooldrill.json');
+      const drill = JSON.parse(await readFile(source, 'utf-8')) as Record<string, unknown>;
+      changes(drill);
+      return scratchFile(name, JSON.stringify(drill));
+    }
+
+    it.each([['validate'], ['validate', '--strict'], ['show']])(
+      'rejects unsupported version "0.2" via %j, naming the supported version',
+      async (...args) => {
+        const path = await variant('v0.2.pooldrill.json', (d) => (d.formatVersion = '0.2'));
+        const result = await pooldrill(...args, path);
+
+        expect(result.exitCode).toBe(1);
+        expect(result.stdout).toBe('');
+        expect(result.stderr.split('\n')).toEqual([
+          `Format version check failed: ${path} (1 issue)`,
+          '  FORMAT_VERSION_UNSUPPORTED at formatVersion',
+          '    formatVersion "0.2" is not supported; this build reads exactly "0.1". ' +
+            'Format 0.x offers no compatibility promise in either direction (ADR-0001).',
+          '',
+        ]);
+        expect(result.stderr).not.toMatch(STACK_FRAME);
+      },
+    );
+
+    it('with --strict, still warns on an unsupported version without changing the exit code', async () => {
+      const path = await variant('v0.2-typo.pooldrill.json', (d) => {
+        d.formatVersion = '0.2';
+        d.titel = 'typo';
+      });
+      const result = await pooldrill('validate', '--strict', path);
+
+      expect(result.exitCode).toBe(1);
+      expect(result.stdout).toBe('');
+      const lines = result.stderr.split('\n');
+      expect(lines[0]).toBe(`Format version check failed: ${path} (1 issue)`);
+      expect(lines.slice(3)).toEqual([
+        `Strict mode: 1 unknown property in ${path}`,
+        '  warning: /titel: unknown property "titel"',
+        '',
+      ]);
+    });
+
+    it('rejects a missing version', async () => {
+      const path = await variant('no-version.pooldrill.json', (d) => delete d.formatVersion);
+      const result = await pooldrill('validate', path);
+
+      expect(result.exitCode).toBe(1);
+      expect(result.stdout).toBe('');
+      const lines = result.stderr.split('\n');
+      expect(lines[0]).toBe(`Format version check failed: ${path} (1 issue)`);
+      expect(lines[1]).toBe('  FORMAT_VERSION_MISSING at formatVersion');
+      expect(lines[2]).toBe('    The document has no formatVersion; this build reads "0.1".');
+      expect(result.stderr).not.toMatch(/Schema validation|Semantic validation/);
+    });
+
+    it('rejects a numeric version (0.1, not "0.1")', async () => {
+      const path = await variant('numeric-version.pooldrill.json', (d) => (d.formatVersion = 0.1));
+      const result = await pooldrill('validate', path);
+
+      expect(result.exitCode).toBe(1);
+      expect(result.stdout).toBe('');
+      const lines = result.stderr.split('\n');
+      expect(lines[0]).toBe(`Format version check failed: ${path} (1 issue)`);
+      expect(lines[1]).toBe('  FORMAT_VERSION_INVALID at formatVersion');
+      expect(lines[2]).toMatch(/^ {4}formatVersion must be a "MAJOR\.MINOR" string .*got a number\.$/);
+      expect(result.stderr).not.toMatch(/Schema validation|Semantic validation/);
+    });
+
+    it.each([
+      ['an array', '[]'],
+      ['null', 'null'],
+      ['a string', '"0.1"'],
+    ])('rejects a non-object root (%s) and prints the code alone', async (label, text) => {
+      const path = await scratchFile(`root-${label.replace(/\W+/g, '-')}.json`, text);
+      const result = await pooldrill('validate', path);
+
+      expect(result.exitCode).toBe(1);
+      expect(result.stdout).toBe('');
+      expect(result.stderr.split('\n')).toEqual([
+        `Format version check failed: ${path} (1 issue)`,
+        '  DOCUMENT_NOT_OBJECT',
+        '    A drill document must be a JSON object.',
+        '',
+      ]);
+    });
+  });
 });
 
 describe('pooldrill: invocation', () => {
