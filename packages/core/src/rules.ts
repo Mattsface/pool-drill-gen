@@ -333,8 +333,12 @@ function pointInArea(point: Point, area: LegalArea): boolean {
   );
 }
 
-/** The one point-versus-region discriminator: a placement without `shape` is a point (ADR-0008). */
-function isRegion(placement: Point | Region): placement is Region {
+/**
+ * The one point-versus-region discriminator: a placement without `shape` is
+ * a point (ADR-0008). Exported from the package entry point so consumers
+ * branch through this guard rather than restating it.
+ */
+export function isRegion(placement: Point | Region): placement is Region {
   return 'shape' in placement;
 }
 
