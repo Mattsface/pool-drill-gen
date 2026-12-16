@@ -11,6 +11,7 @@ const result = await build({
     contents: `
       import { validateDrill, migrate, distance, fromDiamonds, toDiamonds, ballRadius, surfaceRatio } from './packages/core/dist/index.js';
       import { validateDrillSchema, drillSchema } from './packages/schema/dist/index.js';
+      import { renderDrillSvg } from './packages/svg/dist/index.js';
       const drill = ${JSON.stringify(drill)};
       const surface = drill.authoredFor.playingSurface;
       globalThis.bundleResult = {
@@ -20,7 +21,8 @@ const result = await build({
         schema: drillSchema.properties.formatVersion.const,
         distance: distance({x: 0, y: 0}, {x: 3, y: 4}),
         ratio: surfaceRatio(surface), radius: ballRadius(surface, drill.authoredFor.ballSet),
-        diamonds: toDiamonds(fromDiamonds({dx: 2, dy: 1}, surface), surface)
+        diamonds: toDiamonds(fromDiamonds({dx: 2, dy: 1}, surface), surface),
+        svg: renderDrillSvg(drill)
       };`,
     resolveDir: process.cwd(),
     sourcefile: 'browser-probe.js',
@@ -36,6 +38,10 @@ const inputs = Object.keys(result.metafile.inputs);
 assert(
   inputs.some((p) => p.endsWith('core/dist/index.js')),
   'compiled core entry missing',
+);
+assert(
+  inputs.some((p) => p.endsWith('svg/dist/index.js')),
+  'compiled svg entry missing',
 );
 assert(
   inputs.some((p) => p.endsWith('generated/drill.validator.js')),
@@ -54,7 +60,10 @@ runInNewContext(result.outputFiles[0].text, context, {
   timeout: 5000,
   contextCodeGeneration: { strings: false, wasm: false },
 });
-const value = JSON.parse(JSON.stringify(context.bundleResult));
+const { svg, ...value } = JSON.parse(JSON.stringify(context.bundleResult));
+assert.equal(typeof svg, 'string', 'renderDrillSvg must return a string');
+assert(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="'), 'standalone SVG root');
+assert(svg.includes('data-ball-id="white"') && svg.includes('data-ball-id="target"'), 'balls drawn');
 assert.deepEqual(value, {
   valid: true,
   migrated: true,

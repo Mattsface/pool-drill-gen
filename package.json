@@ -20,7 +20,8 @@
     "check:browser": "node scripts/check-browser.mjs",
     "test:smoke": "node scripts/smoke-cli.mjs",
     "verify": "pnpm check:generated && pnpm check:architecture && pnpm test:checks && pnpm build && node scripts/check-generated.mjs && pnpm test && pnpm check:browser && pnpm test:smoke",
-    "verify:negative": "node scripts/verify-negative.mjs"
+    "verify:negative": "node scripts/verify-negative.mjs",
+    "render:fixtures": "pnpm build && node scripts/render-fixtures.mjs"
   },
   "devDependencies": {
     "esbuild": "0.25.12",
