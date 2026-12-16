@@ -8,29 +8,25 @@ where the balls are, and what the player is trying to do.
 
 ---
 
-## Current milestone: M1 — Format Foundation
+## Current milestone: M2 — Renderer and Drill Corpus
 
-M0 is complete. The architecture and format-semantics
+M1 is complete. The architecture and format-semantics
 decisions in docs/ and the accepted ADRs are binding.
 
-M1 creates:
+M2 creates:
 
-- packages/schema
-- packages/core
-- apps/cli
+- packages/svg
+- packages/drills
 
-M1 includes:
+M2 includes:
 
-- experimental format 0.1
-- generated TypeScript types
-- precompiled Ajv validator
-- semantic validateDrill()
-- coordinate/diamond helpers
-- fixture drills
-- validate and show CLI commands
+- canonical landscape SVG renderer, returning a string
+  (M2.1: table, pockets, landmarks and balls)
+- 20–30 real drills to stress format 0.1
+- schema findings recorded, not worked around in renderer code
 
-Do not begin SVG, PWA, sharing, practice logging,
-generation, or other M2+ work.
+Do not begin portrait rendering, PWA, sharing, QR, practice
+logging, generation, the 1.0 freeze, or other M3+ work.
 
 ### Scope discipline
 
@@ -169,7 +165,7 @@ pool-drill-gen/
 ├── packages/
 │   ├── schema/              # M1
 │   ├── core/                # M1
-│   ├── svg/                 # M2
+│   ├── svg/                 # M2 (M2.1)
 │   └── drills/              # M2
 ├── docs/
 │   ├── coordinates.md       # normative
