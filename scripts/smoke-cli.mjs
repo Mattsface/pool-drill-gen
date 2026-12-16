@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -50,11 +50,17 @@ for (const fixture of [
 valid('packages/core/test/round-trip/unknown-fields.pooldrill.json', true);
 const scratch = mkdtempSync(join(tmpdir(), 'pooldrill-smoke-'));
 try {
+  const unsupported = join(scratch, 'unsupported-version.pooldrill.json');
+  const stopShot = JSON.parse(
+    readFileSync('packages/core/test/fixtures/stop-shot-repetition.pooldrill.json', 'utf8'),
+  );
+  writeFileSync(unsupported, JSON.stringify({ ...stopShot, formatVersion: '0.2' }));
   for (const [path, message] of [
     ['apps/cli/test/fixtures/schema-invalid.pooldrill.json', 'Schema validation failed:'],
     ['apps/cli/test/fixtures/semantic-invalid.pooldrill.json', 'Semantic validation failed:'],
     ['apps/cli/test/fixtures/invalid-json.pooldrill.json', 'Invalid JSON:'],
     [join(scratch, 'missing.json'), 'Cannot read file:'],
+    [unsupported, 'Format version check failed:'],
   ]) {
     const validation = cli('validate', path);
     for (const result of [validation, cli('validate', path, true), cli('show', path)]) {
@@ -69,5 +75,5 @@ try {
   rmSync(scratch, { recursive: true, force: true });
 }
 console.log(
-  `Compiled CLI smoke passed: ${invocations} invocations, five canonical fixtures, unknown fields and four failure modes.`,
+  `Compiled CLI smoke passed: ${invocations} invocations, five canonical fixtures, unknown fields and five failure modes.`,
 );
