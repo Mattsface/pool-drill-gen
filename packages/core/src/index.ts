@@ -23,3 +23,8 @@ export type { PlayingSurface, BallSet, DiamondPoint, TableGeometry } from './geo
 // failure. It checks the version only — not shape, not meaning.
 export { migrate, MIGRATION_CODES, SUPPORTED_FORMAT_VERSION } from './migrate.js';
 export type { MigrationCode, MigrationIssue, MigrationResult } from './migrate.js';
+
+// The placement type guard (ADR-0008): the one point-versus-region
+// discriminator, shared by validateDrill() and every consumer. Point and
+// Region themselves are exported by @pool-drill-gen/schema.
+export { isRegion } from './rules.js';

@@ -177,7 +177,7 @@ it('appends success issues after existing rule groups deterministically', () => 
   drill.balls[0].at = { x: 0, y: 0.25 };
   drill.success = { mode: 'count', attempts: 3, target: 10 };
   const expected = [
-    'UNKNOWN_BALL_REFERENCE',
+    'UNKNOWN_BALL_REF',
     'SHOT_NUMBERING_INVALID',
     'POINT_OUT_OF_BOUNDS',
     'SUCCESS_TARGET_EXCEEDS_ATTEMPTS',
@@ -208,7 +208,7 @@ describe('public surface', () => {
     expect(VALIDATION_CODES).toEqual([
       'CUE_BALL_COUNT_INVALID',
       'DUPLICATE_BALL_ID',
-      'UNKNOWN_BALL_REFERENCE',
+      'UNKNOWN_BALL_REF',
       'OBSTACLE_BALL_REFERENCED',
       'SHOT_NUMBERING_INVALID',
       'SHOT_COUNT_INVALID',

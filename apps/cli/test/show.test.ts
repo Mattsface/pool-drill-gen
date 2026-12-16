@@ -186,15 +186,18 @@ describe('pooldrill show: failures', () => {
     expect(result.stderr).toContain('BALL_OVERLAP');
   });
 
-  it('rejects an unsupported format version through the schema', async () => {
+  it('rejects an unsupported format version through migrate(), before the schema', async () => {
     const source = coreFixture('fixtures/stop-shot-repetition.pooldrill.json');
     const drill = JSON.parse(await readFile(source, 'utf-8')) as Record<string, unknown>;
     const path = join(scratch, 'future-version.pooldrill.json');
     await writeFile(path, JSON.stringify({ ...drill, formatVersion: '1.0' }));
 
     const result = await expectSameFailureAsValidate(path);
-    expect(result.stderr).toMatch(/^Schema validation failed: /);
-    expect(result.stderr).toContain('/formatVersion');
+    const lines = result.stderr.split('\n');
+    expect(lines[0]).toBe(`Format version check failed: ${path} (1 issue)`);
+    expect(lines[1]).toBe('  FORMAT_VERSION_UNSUPPORTED at formatVersion');
+    expect(lines[2]).toMatch(/^ {4}formatVersion "1\.0" is not supported; this build reads exactly "0\.1"/);
+    expect(result.stderr).not.toMatch(/Schema validation|Semantic validation/);
   });
 });
 

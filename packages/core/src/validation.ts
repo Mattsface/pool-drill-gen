@@ -48,7 +48,7 @@ export const VALIDATION_CODES = [
   // Two or more balls share an `id`, which is unique within a drill (ADR-0003).
   'DUPLICATE_BALL_ID',
   // A `shots[].ballId` does not resolve to any declared ball.
-  'UNKNOWN_BALL_REFERENCE',
+  'UNKNOWN_BALL_REF',
   // A shot references a ball whose role is "obstacle"; obstacles are never shot at.
   'OBSTACLE_BALL_REFERENCED',
 
