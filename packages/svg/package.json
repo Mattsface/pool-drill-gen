@@ -1,0 +1,25 @@
+{
+  "name": "@pool-drill-gen/svg",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -b",
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "typecheck:test": "tsc -b tsconfig.test.json",
+    "test": "pnpm run typecheck:test && vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@pool-drill-gen/core": "workspace:*",
+    "@pool-drill-gen/schema": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3",
+    "vite": "^6",
+    "vitest": "^4"
+  }
+}

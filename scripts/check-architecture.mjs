@@ -4,7 +4,18 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve, relative, dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const layers = ['packages/schema', 'packages/core', 'apps/cli'];
+// Layers in dependency order: each may depend only on the layers before it.
+// Neutral layers must run unchanged in Node, a browser and a Cloudflare
+// Worker; only platform layers may touch Node built-ins and process globals.
+// Permissions are keyed by this flag, never by a layer's position, so adding
+// a layer cannot silently shift what an existing one is allowed to do.
+const layerSpecs = [
+  { directory: 'packages/schema', neutral: true },
+  { directory: 'packages/core', neutral: true },
+  { directory: 'packages/svg', neutral: true },
+  { directory: 'apps/cli', neutral: false, runtime: ['commander'] },
+];
+const layers = layerSpecs.map((l) => l.directory);
 const names = layers.map((p) => JSON.parse(readFileSync(`${p}/package.json`)).name);
 const builtins = new Set(builtinModules.map((n) => n.replace(/^node:/, '')));
 const globals = new Set([
@@ -58,12 +69,12 @@ export function checkArchitecture(root = '.') {
     moduleResolution: ts.ModuleResolutionKind.NodeNext,
   });
   const checker = program.getTypeChecker();
-  for (const [layer, directory] of layers.entries()) {
+  for (const [layer, { directory, neutral, runtime = [] }] of layerSpecs.entries()) {
     const manifest = JSON.parse(readFileSync(resolve(root, directory, 'package.json')));
     const allowed = names.slice(0, layer);
     // Neutral layers have an explicit dependency allowlist. New portable
     // dependencies require review here; platform SDKs cannot slip in unnoticed.
-    const permitted = layer === 2 ? [...allowed, 'commander'] : allowed;
+    const permitted = [...allowed, ...runtime];
     for (const section of ['dependencies', 'optionalDependencies', 'peerDependencies']) {
       for (const dependency of Object.keys(manifest[section] ?? {})) {
         if (!permitted.includes(dependency))
@@ -87,11 +98,11 @@ export function checkArchitecture(root = '.') {
           );
           if (!destinations.some((p) => target.startsWith(p)))
             report(node, `dependency crosses layer boundary: ${name}`);
-        } else if (layer < 2 && (name.startsWith('node:') || builtins.has(name))) {
+        } else if (neutral && (name.startsWith('node:') || builtins.has(name))) {
           report(node, `Node built-in prohibited: ${name}`);
         } else if (
           !permitted.some((p) => name === p || name.startsWith(p + '/')) &&
-          !(layer === 2 && (name.startsWith('node:') || builtins.has(name)))
+          !(!neutral && (name.startsWith('node:') || builtins.has(name)))
         ) {
           report(node, `unapproved runtime dependency: ${name}`);
         }
@@ -123,7 +134,7 @@ export function checkArchitecture(root = '.') {
           ts.isElementAccessExpression(node) &&
           ts.isIdentifier(node.expression) &&
           ['globalThis', 'window', 'self'].includes(node.expression.text) &&
-          layer < 2
+          neutral
         ) {
           if (
             !ts.isStringLiteralLike(node.argumentExpression) ||
@@ -134,7 +145,7 @@ export function checkArchitecture(root = '.') {
         if (
           ts.isIdentifier(node) &&
           globals.has(node.text) &&
-          (layer < 2 || ['eval', 'Function'].includes(node.text))
+          (neutral || ['eval', 'Function'].includes(node.text))
         ) {
           // Property names and locally bound identifiers are not runtime globals.
           const parent = node.parent;

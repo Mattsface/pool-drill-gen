@@ -8,7 +8,7 @@ import { checkArchitecture } from './check-architecture.mjs';
 function check(source, layer = 'core', dependencies = {}) {
   const root = mkdtempSync(join(tmpdir(), 'architecture-'));
   try {
-    for (const name of ['schema', 'core', 'cli']) {
+    for (const name of ['schema', 'core', 'svg', 'cli']) {
       const dir = `${name === 'cli' ? 'apps' : 'packages'}/${name}`;
       mkdirSync(join(root, dir, 'src'), { recursive: true });
       writeFileSync(
@@ -76,5 +76,54 @@ test('permits CLI platform APIs and downstream packages', () =>
       "import 'node:fs'; import '@pool-drill-gen/core'; import '@pool-drill-gen/schema'; process.cwd();",
       'cli',
     ),
+    [],
+  ));
+
+// packages/svg sits between core and cli. It is held to core's neutrality and
+// may consume core and schema, but nothing downstream of it.
+for (const source of [
+  "import 'node:fs';",
+  "import 'path';",
+  'process.cwd();',
+  'Buffer.from([]);',
+  'globalThis["process"];',
+  'document.createElementNS("http://www.w3.org/2000/svg", "svg");',
+  'const x: SVGElement = null!;',
+  'new XMLSerializer();',
+  "import 'commander';",
+  "import 'react';",
+  "import '@pool-drill-gen/cli';",
+  "import '../../../apps/cli/src/index.js';",
+  'eval("1");',
+])
+  test(`rejects in svg: ${source}`, () => assert(check(source, 'svg').length > 0));
+test('permits svg consumption of core, schema and relative modules', () =>
+  assert.deepEqual(
+    check(
+      "import { isRegion } from '@pool-drill-gen/core'; import type { Drill } from '@pool-drill-gen/schema'; export * from './render.js';",
+      'svg',
+    ),
+    [],
+  ));
+test('rejects svg manifest dependencies outside the allowlist', () => {
+  assert(check('export {};', 'svg', { commander: '^14' }).length > 0);
+  assert(check('export {};', 'svg', { '@pool-drill-gen/cli': 'workspace:*' }).length > 0);
+});
+test('permits svg manifest dependencies on core and schema', () =>
+  assert.deepEqual(
+    check('export {};', 'svg', {
+      '@pool-drill-gen/core': 'workspace:*',
+      '@pool-drill-gen/schema': 'workspace:*',
+    }),
+    [],
+  ));
+test('rejects core and schema importing svg', () => {
+  assert(check("import '@pool-drill-gen/svg';", 'core').length > 0);
+  assert(check("import '@pool-drill-gen/svg';", 'schema').length > 0);
+  assert(check("import '../../svg/src/index.js';", 'core').length > 0);
+});
+test('permits CLI to depend on svg', () =>
+  assert.deepEqual(
+    check("import '@pool-drill-gen/svg';", 'cli', { '@pool-drill-gen/svg': 'workspace:*' }),
     [],
   ));
